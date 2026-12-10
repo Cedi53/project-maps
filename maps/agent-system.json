@@ -1,0 +1,234 @@
+{
+  "project": "Agent system",
+  "folder": "/path/to/project-maps",
+  "purpose": "Concept: first build the design on the map, then agents work on all points in parallel while a coordinator keeps the human informed.",
+  "updated": "2026-12-10",
+  "hint": "This is a concept, none of it is built. Building blocks in Claude Code that could serve it: sub-agents, separate sessions per point, and worktrees against write conflicts. Settle what is under \"open\" with the user before building anything.",
+  "nodes": [
+    {
+      "id": "human",
+      "name": "Human",
+      "what": "Designs the system, decides, and answers questions. Writes no code.",
+      "state": "running",
+      "parts": [
+        {
+          "id": "design", "name": "Design", "what": "Builds the map: points, links and what done means.", "state": "running",
+          "checks": [
+            { "text": "Before building, every small point has a gate the human confirmed.", "status": "open" }
+          ]
+        },
+        {
+          "id": "decide", "name": "Decide", "what": "When something comes up that was not planned, the human decides it.", "state": "planned",
+          "checks": [
+            { "text": "Something unplanned reaches the human as exactly one question from the coordinator.", "status": "open" },
+            { "text": "After the answer, the decision is a confirmed note and the open end is gone.", "status": "open" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "concept",
+      "name": "Concept",
+      "what": "The map is the blueprint. Every point says what to build and what to watch out for.",
+      "state": "partial",
+      "context": "Today a point has what, checks and context. For agents two things are missing: a brief per point (what exactly is to be built) and the decisions already taken.",
+      "parts": [
+        {
+          "id": "brief", "name": "Brief", "what": "Every point states what is to be built.", "state": "planned",
+          "checks": [
+            { "text": "A worker builds the point from the brief alone, without asking what is meant.", "status": "open" }
+          ]
+        },
+        { "id": "pitfalls", "name": "Pitfalls", "what": "Every point states what the agent has to watch out for.", "state": "partial", "trivial": true },
+        { "id": "done-means", "name": "Done means", "what": "Every point carries its checks.", "state": "running", "trivial": true },
+        {
+          "id": "decisions", "name": "Decisions", "what": "What the human decided up front, so that no agent has to guess.", "state": "planned",
+          "checks": [
+            { "text": "What is decided on the point is never asked again; what is undecided comes as a question.", "status": "open" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coordinator",
+      "name": "Coordinator",
+      "what": "One agent holds the whole together and is the only one who talks to the human.",
+      "state": "planned",
+      "context": "This would be the main session, on the strongest model. It has to stay responsive while work is running, so all workers start in the background.",
+      "notes": [
+        { "text": "It stays responsive during the work and reports continuously.", "status": "confirmed" },
+        { "text": "It does not re-plan. The briefs are on the map; it distributes and reports.", "status": "confirmed" },
+        { "text": "Whatever runs longer starts as a sub-chat of the coordinator and not in its own chat.", "status": "confirmed" }
+      ],
+      "parts": [
+        {
+          "id": "distribute", "name": "Distribute", "what": "Gives every point its agent and the matching brief.", "state": "planned",
+          "checks": [
+            { "text": "Every small point gets exactly one worker, with the brief from the map.", "status": "open" },
+            { "text": "Only points that do not depend on each other start at the same time.", "status": "open" }
+          ]
+        },
+        {
+          "id": "updates", "name": "Live updates", "what": "Tells the human continuously what is done and where it is stuck.", "state": "planned",
+          "checks": [
+            { "text": "A stuck point is reported with what it is waiting for, not just \"still running\".", "status": "open" },
+            { "text": "What it reports matches the map.", "status": "open" }
+          ]
+        },
+        {
+          "id": "questions", "name": "Questions", "what": "If an agent needs something from the human, for example a key, the coordinator asks.", "state": "planned",
+          "checks": [
+            { "text": "A worker's question arrives with the name of the point, one question per message.", "status": "open" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "topics",
+      "name": "Topic coordinators",
+      "what": "One agent per big point holds its small points together and does not build itself.",
+      "state": "planned",
+      "context": "A questionable level: every intermediate stage costs tokens and loses knowledge at the handover. Only introduce it when a big point has many parts.",
+      "notes": [
+        { "text": "Three levels, because a map quickly has more than twenty points and a single coordinator loses track.", "status": "confirmed" },
+        { "text": "Coordinators do not build. Work without a point of its own becomes a small point.", "status": "confirmed" },
+        { "text": "It knows the order: what builds on each other starts in sequence, only independent work in parallel.", "status": "confirmed" }
+      ],
+      "parts": [
+        {
+          "id": "merge", "name": "Merge", "what": "Joins the results of its workers into one whole.", "state": "planned",
+          "checks": [
+            { "text": "Results that do not fit together become an open question instead of being patched silently.", "status": "open", "proposed": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "workers",
+      "name": "Workers",
+      "what": "One agent per small point builds exactly this one point.",
+      "state": "planned",
+      "context": "Idea: a smaller, cheaper model as worker and the strongest model as coordinator. The smaller the point and the clearer its gate, the less model it needs. Decided: one worktree (own branch) per worker, merging one at a time, central files only change at the merge. In small repos that mostly buys safety, little speed.",
+      "notes": [
+        { "text": "Not every point is code. Some workers only gather information.", "status": "confirmed" },
+        { "text": "A worker cannot ask the human itself. Its question is written on the point and goes through the coordinator.", "status": "confirmed" },
+        { "text": "Every worker builds in its own working copy and does not touch shared places.", "status": "confirmed" },
+        { "text": "Workers only know their brief. Rules from neighbouring points have to be handed along, otherwise they guess.", "status": "assumption" }
+      ],
+      "parts": [
+        {
+          "id": "build", "name": "Build", "what": "Carries out the brief of its point.", "state": "planned",
+          "checks": [
+            { "text": "The result matches the brief, and nothing was built that belongs to no point.", "status": "open", "proposed": true },
+            { "text": "If something is unclear, the question is on the point instead of a guess.", "status": "open", "proposed": true }
+          ]
+        },
+        {
+          "id": "self-check", "name": "Self-check", "what": "Goes through the checks before reporting done.", "state": "planned",
+          "checks": [
+            { "text": "Every check of a point reported done carries the date and the real example used.", "kind": "self", "status": "open" },
+            { "text": "What only the human can judge, the worker never sets to yes itself.", "status": "open", "proposed": true }
+          ]
+        },
+        { "id": "model", "name": "Model choice", "what": "Each point runs on the smallest model that can pass its gate.", "state": "planned" }
+      ]
+    },
+    {
+      "id": "contracts",
+      "name": "Contracts",
+      "what": "Every link states what one point delivers to the other. The agents stick to that.",
+      "state": "planned",
+      "context": "Agents do not talk to each other freely. They stick to what is written on the link; everything else goes through the coordinator.",
+      "parts": [
+        {
+          "id": "who-delivers", "name": "Who delivers what", "what": "One sentence per link: what is handed over and in which form.", "state": "planned",
+          "checks": [
+            { "text": "If a worker delivers something other than the link states, the human hears about it.", "status": "open", "proposed": true }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "verify",
+      "name": "Verify",
+      "what": "A point only counts as done when its checks are met.",
+      "state": "partial",
+      "notes": [
+        { "text": "Every small point needs a gate: checks or the human's mark \"trivial\".", "status": "confirmed" },
+        { "text": "The worker verifies in its own copy first. The gate is only passed on the merged state.", "status": "confirmed" }
+      ],
+      "parts": [
+        {
+          "id": "gate", "name": "Gate", "what": "Without met checks nothing goes through as done.", "state": "partial",
+          "checks": [
+            { "text": "A point that runs but was never verified shows as \"runs\" and not as \"good\".", "kind": "self", "status": "open" }
+          ]
+        },
+        { "id": "acceptance", "name": "Acceptance", "what": "What only the human can judge arrives as a short list.", "state": "planned" },
+        { "id": "trivial", "name": "Trivial", "what": "If something simply works or does not, the human marks the point trivial instead of defining checks.", "state": "partial", "trivial": true }
+      ]
+    },
+    {
+      "id": "live",
+      "name": "Live map",
+      "what": "During the work the map shows what is happening on every point.",
+      "state": "partial",
+      "context": "Would need new states on page and panel: in progress, waiting for the human, reported done.",
+      "notes": [
+        { "text": "The map already runs along while designing: confirmed things and assumptions are on the point.", "status": "confirmed" }
+      ],
+      "parts": [
+        { "id": "in-progress", "name": "In progress", "what": "Shows on which points an agent is working right now.", "state": "planned" },
+        { "id": "waiting", "name": "Waiting for me", "what": "Shows at once where a question to the human is open.", "state": "planned" },
+        { "id": "notes", "name": "Notes", "what": "The point states what the human confirmed and what the AI only assumes.", "state": "running", "trivial": true },
+        { "id": "controls", "name": "Control area", "what": "Open ends, gates and the latest changes below the map, each clickable.", "state": "running", "trivial": true }
+      ]
+    },
+    {
+      "id": "memory",
+      "name": "Memory",
+      "what": "One note per point with brief, decisions and history. The agents read and write there.",
+      "state": "planned",
+      "context": "Planned storage: maps/<project>/<node>/<part>.md with the sections Brief, Decisions, Checks, History, Open questions. The map stays the table of contents. Files only come into being when a point is worked on.",
+      "notes": [
+        { "text": "Stored by the same scheme as the map, so things are easier to find later.", "status": "confirmed" },
+        { "text": "Entries are short and dated, and the agents maintain them themselves.", "status": "confirmed" }
+      ],
+      "parts": [
+        { "id": "note", "name": "Note per point", "what": "Brief, decisions, checks, history and open questions in one place.", "state": "planned" },
+        { "id": "stable-id", "name": "Stable id", "what": "A point keeps its history even when it is renamed or moved.", "state": "planned" },
+        { "id": "retrieve", "name": "Retrieve", "what": "An agent walks down the tree: project, topic, point.", "state": "planned" }
+      ]
+    }
+  ],
+  "links": [
+    ["human", "concept", "designs", "The human builds the concept on the map before anything is programmed."],
+    ["concept", "coordinator", "blueprint", "The coordinator reads the map and knows from it what is to be done."],
+    ["coordinator", "topics", "per topic", "The coordinator hands every big point to a topic coordinator."],
+    ["topics", "workers", "per point", "The topic coordinator hands every small point to a worker."],
+    ["workers", "verify", "reports done", "Every worker has to pass verification before its point counts as done."],
+    ["contracts", "workers", "rules", "What is written on the links tells the workers what they can expect from each other."],
+    ["concept", "contracts", "links", "The contracts are the links of the map, only described more precisely."],
+    ["verify", "live", "state", "The result of verification colours the point on the map."],
+    ["coordinator", "human", "updates and questions", "The coordinator gets in touch when something is done or it needs a decision."],
+    ["live", "human", "overview", "On the map the human sees at any time where the whole thing stands."],
+    ["workers", "memory", "writes status", "Every worker writes its result and open questions to its point."],
+    ["memory", "topics", "reads up", "Coordinators read the status on the point and do not rely on retellings."]
+  ],
+  "open": [
+    "Who merges the working copies and resolves conflicts if coordinators do not build themselves?",
+    "Which points depend on each other and therefore cannot run in parallel?",
+    "What does a run with many agents cost, and is it worth it compared to one chat per point?",
+    "Which model class is enough for which kind of point, and who decides that per point?",
+    "Play the coordinator by hand for a week first, then decide what gets automated.",
+    "Where does the human see messages, notes and decisions of the agents?",
+    "Who sets and clears states like \"in progress\", and who writes the contract on a link?",
+    "What does the gate verify on top of what the worker already verified itself?"
+  ],
+  "parked": [],
+  "recent": [
+    { "date": "2026-12-10", "text": "English version; model choice per point added as a planned point." },
+    { "date": "2026-12-03", "text": "Decided: own working copy per worker, merge one at a time, the gate only counts on the merged state." },
+    { "date": "2026-12-03", "text": "Three levels decided; memory per point and gate per point added." }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "project-map",
+  "version": "0.1.0",
+  "description": "Panel with the project maps: a net of points per project, and a button on each point that hands its context to the chat",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "folder": {
+      "type": "string",
+      "title": "project-maps folder",
+      "description": "Absolute path of the folder that holds server.mjs, index.html and the maps/ subfolder."
+    },
+    "node": {
+      "type": "string",
+      "title": "Node.js binary",
+      "description": "Command or absolute path used to start the map server, for example /opt/homebrew/bin/node. Set an absolute path if the page does not come up.",
+      "default": "node"
+    }
+  }
+}

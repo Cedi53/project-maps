@@ -1,0 +1,13 @@
+{
+  "name": "project-maps",
+  "description": "Project maps for Claude Code",
+  "owner": {
+    "name": "project-maps"
+  },
+  "plugins": [
+    {
+      "name": "project-map",
+      "source": "./panel"
+    }
+  ]
+}

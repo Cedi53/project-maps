@@ -1,0 +1,118 @@
+{
+  "project": "Workflow",
+  "folder": "/path/to/project-maps",
+  "purpose": "How this system works: the overview of a project lives on a map and not in your head.",
+  "updated": "2026-12-10",
+  "hint": "This map describes the project-maps repo itself and doubles as the template for new maps. Everything is in one folder: maps/ (one JSON per project), index.html and server.mjs (the page, port 4488), panel/ (the Claude Code panel), skill/SKILL.md (the rules). Set \"folder\" to the real path of the repo.",
+  "nodes": [
+    {
+      "id": "dump",
+      "name": "Brain dump",
+      "what": "You dictate, unordered, everything in your head about a project. Claude sorts it.",
+      "state": "running",
+      "parts": [
+        { "id": "four-kinds", "name": "Four kinds", "what": "Feelings, real tasks, open questions and small stuff are separated.", "state": "running", "trivial": true },
+        { "id": "look-up", "name": "Look up", "what": "Claude checks assumptions from the dictation in the code right away.", "state": "running", "trivial": true }
+      ]
+    },
+    {
+      "id": "map",
+      "name": "Map",
+      "what": "One file per project with points, links and checks. It is the overview.",
+      "state": "running",
+      "context": "maps/<project>.json. The schema is described in skill/SKILL.md and typed in panel/types/index.d.ts.",
+      "notes": [
+        { "text": "The JSON file is the only source. Page and panel only draw from it.", "status": "confirmed" }
+      ],
+      "parts": [
+        { "id": "points", "name": "Points", "what": "Big points are the topics, small ones hang off them as parts.", "state": "running", "trivial": true },
+        { "id": "links", "name": "Links", "what": "Every line carries a short reason why two topics belong together.", "state": "running", "trivial": true },
+        {
+          "id": "done-means",
+          "name": "Done means",
+          "what": "Checks that show a point is good. The human decides what counts.",
+          "state": "running",
+          "checks": [
+            { "text": "A check the AI can verify counts without anyone ticking it.", "kind": "self", "status": "open", "example": "\"Nine of ten sample messages are recognised correctly\" is verified by running the samples." },
+            { "text": "Each point asks for the human's judgment at most once.", "kind": "judgment", "status": "open", "proposed": true }
+          ]
+        },
+        { "id": "open-ends", "name": "Open ends", "what": "What still has to be settled is written here and not kept in your head.", "state": "running", "trivial": true }
+      ]
+    },
+    {
+      "id": "page",
+      "name": "Page",
+      "what": "The net, large, in the browser: pan, zoom, click points.",
+      "state": "running",
+      "context": "index.html, served by server.mjs on http://localhost:4488. No build step, no dependencies.",
+      "parts": [
+        { "id": "hover", "name": "Hover", "what": "One short sentence for every point and every line.", "state": "running", "trivial": true },
+        { "id": "move", "name": "Move points", "what": "Big points can be dragged; their place is remembered.", "state": "running", "trivial": true },
+        { "id": "card", "name": "Detail card", "what": "A click shows what the point does, and its checks.", "state": "running", "trivial": true },
+        { "id": "controls", "name": "Control area", "what": "Below the map: open ends, gates and the latest changes, each clickable.", "state": "running", "trivial": true }
+      ]
+    },
+    {
+      "id": "panel",
+      "name": "Panel",
+      "what": "Sits next to the chat, starts the page and passes the selected point on to the chat.",
+      "state": "running",
+      "context": "panel/hooks/register.tsx. Folder and Node binary come from the plugin settings.",
+      "parts": [
+        { "id": "marker", "name": "Marker", "what": "\"Ask here\" puts into the prompt field which point this is about.", "state": "running", "trivial": true },
+        { "id": "context", "name": "Context", "what": "On submit the chat invisibly learns where the point sits in the system.", "state": "running", "trivial": true },
+        { "id": "own-chat", "name": "Own chat", "what": "A button on the point has Claude propose a separate chat for it, in the right folder.", "state": "running", "trivial": true },
+        { "id": "server", "name": "Server", "what": "The panel starts the page by itself with every session.", "state": "running", "trivial": true }
+      ]
+    },
+    {
+      "id": "chat",
+      "name": "Chat",
+      "what": "The session that builds. Through the marker it knows where in the system it is working.",
+      "state": "running",
+      "parts": [
+        { "id": "build", "name": "Build", "what": "Claude carries out your instruction on the selected point.", "state": "running", "trivial": true },
+        { "id": "maintain", "name": "Maintain map", "what": "At the end, the state and one line under Recent are on the map.", "state": "running", "trivial": true },
+        { "id": "delegate", "name": "Delegate", "what": "Small points with a clear gate can go to a sub-agent on a cheaper model.", "state": "planned" }
+      ]
+    },
+    {
+      "id": "verify",
+      "name": "Verify",
+      "what": "Right after building, the checks of the point are gone through on real examples.",
+      "state": "running",
+      "parts": [
+        { "id": "ai-verifies", "name": "AI verifies", "what": "What can be verified without you, Claude verifies and names the result.", "state": "running", "trivial": true },
+        { "id": "you-judge", "name": "You judge", "what": "What only you can judge is put to you so you can look at it in a minute.", "state": "running", "trivial": true }
+      ]
+    },
+    {
+      "id": "skill",
+      "name": "Skill",
+      "what": "The rules by which Claude takes the brain dump, verifies and maintains the map.",
+      "state": "running",
+      "context": "skill/SKILL.md, linked to ~/.claude/skills/map.",
+      "parts": [
+        { "id": "slash-map", "name": "/map", "what": "Starts the flow by hand in any session.", "state": "running", "trivial": true }
+      ]
+    }
+  ],
+  "links": [
+    ["dump", "map", "gets sorted in", "Tasks and open questions from the brain dump end up on the map."],
+    ["map", "page", "is drawn", "The page draws the net from the map file and writes your clicks back."],
+    ["page", "panel", "selected point", "A click on the page reaches the chat through the panel."],
+    ["panel", "chat", "marker and context", "The panel tells the chat which point is meant and what it needs to know about it."],
+    ["chat", "verify", "after building", "Nothing counts as done before its checks were gone through."],
+    ["verify", "map", "changes state", "The result of verifying sets the state of the point on the map."],
+    ["skill", "chat", "rules", "The skill tells every session how to work with the map."]
+  ],
+  "open": [
+    "With several sessions open, do all of them take over the same selection from the page?",
+    "Should sub-parts of small points appear in the net and get gates of their own?"
+  ],
+  "parked": [],
+  "recent": [
+    { "date": "2026-12-10", "text": "English version published as a template." }
+  ]
+}
